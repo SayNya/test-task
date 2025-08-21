@@ -1,0 +1,51 @@
+services:
+  # PostgreSQL Database for Development
+  db:
+    image: postgres:15-alpine
+    container_name: task_management_dev_db
+    environment:
+      POSTGRES_DB: taskdb_dev
+      POSTGRES_USER: postgres
+      POSTGRES_PASSWORD: password
+    volumes:
+      - postgres_dev_data:/var/lib/postgresql/data
+    ports:
+      - "5433:5432"
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U postgres"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+    networks:
+      - task_dev_network
+
+  # FastAPI Application for Development
+  api:
+    build: 
+      context: .
+      dockerfile: Dockerfile.dev
+    container_name: task_management_dev_api
+    environment:
+      DATABASE_URL: postgresql://postgres:password@db:5432/taskdb_dev
+      SQL_ECHO: "true"
+      PYTHONPATH: /app
+    ports:
+      - "8001:8000"
+    depends_on:
+      db:
+        condition: service_healthy
+    volumes:
+      - .:/app
+      - /app/.pytest_cache
+      - /app/__pycache__
+    networks:
+      - task_dev_network
+    restart: unless-stopped
+    command: ["python", "-m", "uvicorn", "app.main:app", "--host", "0.0.0.0", "--port", "8000", "--reload"]
+
+volumes:
+  postgres_dev_data:
+
+networks:
+  task_dev_network:
+    driver: bridge
